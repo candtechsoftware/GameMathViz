@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-us">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Game Math Visualizer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        html, body { margin: 0; padding: 0; height: 100%; background-color: #0a0e14; overflow: hidden; }
+        canvas.game_canvas { display: block; border: 0; background-color: #0a0e14; width: 100vw; height: 100vh; }
+        #loading {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            color: #6b7785; font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">loading…</div>
+    <canvas class="game_canvas" id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1" onmousedown="event.target.focus()"></canvas>
+    <script type="text/javascript" src="odin.js"></script>
+    <script>
+        var odinMemoryInterface = new odin.WasmMemoryInterface();
+        odinMemoryInterface.setIntSize(4);
+        var odinImports = odin.setupDefaultImports(odinMemoryInterface);
+
+        var Module = {
+            instantiateWasm: (imports, successCallback) => {
+                const newImports = { ...odinImports, ...imports };
+                return WebAssembly.instantiateStreaming(fetch("index.wasm"), newImports).then(function (output) {
+                    var e = output.instance.exports;
+                    odinMemoryInterface.setExports(e);
+                    odinMemoryInterface.setMemory(e.memory);
+                    return successCallback(output.instance);
+                });
+            },
+            onRuntimeInitialized: () => {
+                var e = wasmExports;
+                var canvas = document.getElementById("canvas");
+
+                var loading = document.getElementById("loading");
+                if (loading) loading.remove();
+
+                e._start();
+                e.main_start();
+
+                function resize() {
+                    var dpr = window.devicePixelRatio || 1;
+                    var w = Math.round(window.innerWidth * dpr);
+                    var h = Math.round(window.innerHeight * dpr);
+                    canvas.width = w;
+                    canvas.height = h;
+                    e.web_window_size_changed(w, h);
+                }
+                window.addEventListener("resize", resize, true);
+                resize();
+
+                function do_main_update() {
+                    if (!e.main_update()) {
+                        e.main_end();
+                        e._end();
+                        return;
+                    }
+                    window.requestAnimationFrame(do_main_update);
+                }
+                window.requestAnimationFrame(do_main_update);
+            },
+            canvas: document.getElementById("canvas"),
+            print:    function (text) { console.log(text); },
+            printErr: function (text) { console.error(text); },
+        };
+    </script>
+    {{{ SCRIPT }}}
+</body>
+</html>
