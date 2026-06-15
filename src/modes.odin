@@ -21,7 +21,15 @@ Mode :: enum {
     Motion,
     Reflect,
     Bezier,
+    Ease,
+    Gerstner,
+    Spring,
+    Boids,
 }
+
+Category :: enum { Math, Sim }
+
+CATEGORY_NAMES := [Category]string{ .Math = "Math", .Sim = "Sim" }
 
 View :: enum { D2, D3 }
 
@@ -31,9 +39,10 @@ IN_BOTH :: bit_set[View]{.D2, .D3}
 
 Anim :: struct {
     param:    Param,
-    rate:     f32,    
-    wrap:     f32,   
+    rate:     f32,
+    wrap:     f32,
     on, off:  string,
+    autoplay: bool,
 }
 
 Slider :: struct {
@@ -52,9 +61,12 @@ Legend_Item :: struct {
 
 Mode_Info :: struct {
     label:    string,
+    category: Category,
     scene_2d: proc(),
     scene_3d: proc(),
     readout:  proc() -> (head, sub: string),
+    update:   proc(dt: f32),
+    reset:    proc(),
     home_2d:  rl.Vector2,
     anim:     Anim,
     legend:   []Legend_Item,
@@ -204,7 +216,7 @@ MODE_INFO := [Mode]Mode_Info{
         scene_3d = scene_sincos_3d,
         readout  = readout_sincos,
         home_2d  = {0.8, 0},
-        anim     = {.Trig_Angle, 90, 720, "Pause", "Animate"},
+        anim     = {.Trig_Angle, 90, 720, "Pause", "Animate", false},
         legend   = {
             {C_X,      "cos leg + curve", IN_BOTH},
             {C_Y,      "sin leg + curve", IN_BOTH},
@@ -220,7 +232,7 @@ MODE_INFO := [Mode]Mode_Info{
         scene_3d = scene_tan_3d,
         readout  = readout_tan,
         home_2d  = {0.8, 0},
-        anim     = {.Trig_Angle, 90, 720, "Pause", "Animate"},
+        anim     = {.Trig_Angle, 90, 720, "Pause", "Animate", false},
         legend   = {
             {C_ACCENT, "radius at angle",          IN_BOTH},
             {C_RESULT, "tan segment + curve",      IN_BOTH},
@@ -270,7 +282,7 @@ MODE_INFO := [Mode]Mode_Info{
         scene_2d = scene_motion_2d,
         scene_3d = scene_motion_3d,
         readout  = readout_motion,
-        anim     = {.Motion_T, 1, 0, "Pause", "Play"},
+        anim     = {.Motion_T, 1, 0, "Pause", "Play", true},
         legend   = {
             {C_Y,      "bob: y = A sin(ft)",          IN_BOTH},
             {C_ACCENT, "orbit: A(cos ft, sin ft)",    IN_BOTH},
@@ -305,7 +317,7 @@ MODE_INFO := [Mode]Mode_Info{
         scene_2d = scene_bezier_2d,
         scene_3d = scene_bezier_3d,
         readout  = readout_bezier,
-        anim     = {.Bez_T, 0.35, 1, "Stop", "Animate"},
+        anim     = {.Bez_T, 0.35, 1, "Stop", "Animate", false},
         legend   = {
             {C_X,      "P1 / P2 handles",      IN_BOTH},
             {C_Z,      "de casteljau level 1", IN_BOTH},
@@ -320,6 +332,86 @@ MODE_INFO := [Mode]Mode_Info{
             {.B_Y,   "P2.y", -3, 3, C_Y,      IN_BOTH},
             {.B_Z,   "P2.z", -3, 3, C_Z,      IN_3D},
             {.Bez_T, "t",     0, 1, C_ACCENT, IN_BOTH},
+        },
+    },
+    .Gerstner = {
+        label    = "Gerstner",
+        category = .Sim,
+        scene_2d = scene_gerstner_2d,
+        scene_3d = scene_gerstner_3d,
+        readout  = readout_gerstner,
+        anim     = {.Wave_T, 1, math.TAU * 1000, "Pause", "Animate", true},
+        legend   = {
+            {C_Z,      "ocean surface",          IN_BOTH},
+            {C_ACCENT, "wave crest height",      IN_BOTH},
+            {C_DIM,    "rest level (y = 0)",     IN_BOTH},
+        },
+        sliders  = {
+            {.Wave_Amp,   "Amplitude",  0.02, 0.6,  C_ACCENT, IN_BOTH},
+            {.Wave_Len,   "Wavelength", 0.6,  6,    C_Z,      IN_BOTH},
+            {.Wave_Steep, "Steepness",  0,    1,    C_ACCENT, IN_BOTH},
+            {.Wave_Dir,   "Direction",  0,    360,  C_X,      IN_BOTH},
+            {.Wave_Count, "Wave count", 1,    4,    C_DIM,    IN_BOTH},
+        },
+    },
+    .Spring = {
+        label    = "Spring",
+        category = .Sim,
+        scene_2d = scene_spring_2d,
+        scene_3d = scene_spring_3d,
+        readout  = readout_spring,
+        update   = update_spring,
+        reset    = reset_spring,
+        legend   = {
+            {C_ACCENT, "mass (current position)", IN_BOTH},
+            {C_RESULT, "target",                  IN_BOTH},
+            {C_Z,      "response trail",          IN_2D},
+            {C_DIM,    "rest spring",             IN_BOTH},
+        },
+        sliders  = {
+            {.Spring_Target, "Target",     -3, 3,   C_RESULT, IN_BOTH},
+            {.Spring_K,      "Stiffness",   1, 200,  C_ACCENT, IN_BOTH},
+            {.Spring_Damp,   "Damping (z)", 0, 2,    C_Y,      IN_BOTH},
+        },
+    },
+    .Ease = {
+        label    = "Easing",
+        scene_2d = scene_ease_2d,
+        scene_3d = scene_ease_3d,
+        readout  = readout_ease,
+        anim     = {.Ease_T, 0.5, 1, "Pause", "Animate", true},
+        legend   = {
+            {C_ACCENT, "picked curve", IN_BOTH},
+            {C_RESULT, "eased object", IN_BOTH},
+            {C_Z,      "other curves", IN_2D},
+        },
+        sliders  = {
+            {.Ease_Pick, "Curve (0-5)", 0, 5, C_ACCENT, IN_BOTH},
+            {.Ease_T,    "t",           0, 1, C_RESULT, IN_BOTH},
+        },
+    },
+    .Boids = {
+        label    = "Boids",
+        category = .Sim,
+        scene_2d = scene_boids_2d,
+        scene_3d = scene_boids_3d,
+        readout  = readout_boids,
+        update   = update_boids,
+        reset    = reset_boids,
+        legend   = {
+            {C_Z,      "boids",                IN_BOTH},
+            {C_ACCENT, "focus boid + vision",  IN_BOTH},
+            {C_X,      "separation",           IN_BOTH},
+            {C_Y,      "alignment",            IN_BOTH},
+            {C_RESULT, "cohesion",             IN_BOTH},
+        },
+        sliders  = {
+            {.Boid_Count,    "Count",      10,  1000, C_DIM,    IN_BOTH},
+            {.Boid_Vision,   "Vision",     0.4, 3,   C_ACCENT, IN_BOTH},
+            {.Boid_Sep,      "Separation", 0,   3,   C_X,      IN_BOTH},
+            {.Boid_Align,    "Alignment",  0,   3,   C_Y,      IN_BOTH},
+            {.Boid_Cohesion, "Cohesion",   0,   3,   C_RESULT, IN_BOTH},
+            {.Boid_Speed,    "Speed",      0.3, 4,   C_Z,      IN_BOTH},
         },
     },
 }
@@ -466,4 +558,34 @@ readout_bezier :: proc() -> (string, string) {
     p := bezier_point(BEZ_P0, param_v3(.A_X), param_v3(.B_X), BEZ_P3, t)
     head := fmt.tprintf("P(%.2f) = %s", t, vec_str(p, app.view == .D3))
     return head, "cubic bezier via de casteljau lerps"
+}
+
+readout_gerstner :: proc() -> (string, string) {
+    lambda := param(.Wave_Len)
+    c := math.sqrt(GERSTNER_G * lambda / math.TAU)
+    return fmt.tprintf("y = sum A_i * sin(k_i . x - w_i t)   (%d waves)", int(param(.Wave_Count))),
+           fmt.tprintf("lambda = %.2f -> crest speed c = sqrt(g.lambda/2pi) = %.2f", lambda, c)
+}
+
+readout_spring :: proc() -> (string, string) {
+    z := param(.Spring_Damp)
+    regime := z < 0.98 ? "underdamped: overshoots & rings" :
+              z > 1.02 ? "overdamped: crawls in, no overshoot" :
+                         "critically damped: fastest settle, no overshoot"
+    return fmt.tprintf("a = -k(x - target) - 2z*sqrt(k)*v    k = %.0f, z = %.2f", param(.Spring_K), z),
+           regime
+}
+
+readout_ease :: proc() -> (string, string) {
+    pick := ease_pick()
+    t := param(.Ease_T)
+    return fmt.tprintf("%s:  f(%.2f) = %.2f", EASE_NAMES[pick], t, ease_at(pick, t)),
+           "same t, different arrival: out-eases overshoot then settle"
+}
+
+readout_boids :: proc() -> (string, string) {
+    count := min(int(param(.Boid_Count)), MAX_BOIDS)
+    return fmt.tprintf("%d boids: steer = sep*%.1f + align*%.1f + coh*%.1f",
+               count, param(.Boid_Sep), param(.Boid_Align), param(.Boid_Cohesion)),
+           fmt.tprintf("focus boid sees %d neighbours within %.1f", sim.boid0_n, param(.Boid_Vision))
 }

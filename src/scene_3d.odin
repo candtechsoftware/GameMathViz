@@ -328,3 +328,166 @@ scene_bezier_3d :: proc() {
     push_sphere_3d(e, 0.04, C_RESULT)
     push_sphere_3d(math.lerp(d, e, t), 0.08, C_ACCENT)
 }
+
+GERSTNER_EXTENT :: f32(3.4)
+GERSTNER_N      :: 44
+GERSTNER_WAVES  :: 4
+
+Gerstner_Wave :: struct {
+    dx, dz, k, w, amp, qa: f32,
+}
+
+gerstner_waves :: proc() -> (waves: [GERSTNER_WAVES]Gerstner_Wave, count: int) {
+    count = min(int(param(.Wave_Count)), GERSTNER_WAVES)
+    base_dir := math.to_radians(param(.Wave_Dir))
+    base_amp := param(.Wave_Amp)
+    base_len := param(.Wave_Len)
+    steep    := param(.Wave_Steep)
+    for i in 0 ..< count {
+        ang    := base_dir + f32(i) * 0.9
+        lambda := base_len * math.pow(0.68, f32(i))
+        k      := math.TAU / lambda
+        waves[i] = {
+            dx  = math.cos(ang),
+            dz  = math.sin(ang),
+            k   = k,
+            w   = math.sqrt(GERSTNER_G * k),
+            amp = base_amp * math.pow(0.62, f32(i)),
+            qa  = steep / (k * f32(count)),
+        }
+    }
+    return
+}
+
+gerstner_point :: proc(waves: []Gerstner_Wave, x, z, t: f32) -> rl.Vector3 {
+    px, py, pz := x, f32(0), z
+    for wv in waves {
+        phase := wv.k * (wv.dx * x + wv.dz * z) - wv.w * t
+        c, s  := math.cos(phase), math.sin(phase)
+        px += wv.qa * wv.dx * c
+        pz += wv.qa * wv.dz * c
+        py += wv.amp * s
+    }
+    return {px, py, pz}
+}
+
+height_color :: proc(y, amp_ref: f32) -> rl.Color {
+    return rl.ColorLerp(C_Z, C_ACCENT, clamp(y / amp_ref * 0.5 + 0.5, 0, 1))
+}
+
+scene_gerstner_3d :: proc() {
+    t := param(.Wave_T)
+    amp_ref := max(param(.Wave_Amp), 1e-3)
+    waves, count := gerstner_waves()
+
+    pts: [GERSTNER_N][GERSTNER_N]rl.Vector3
+    for ix in 0 ..< GERSTNER_N {
+        for iz in 0 ..< GERSTNER_N {
+            x := (f32(ix) / f32(GERSTNER_N - 1) * 2 - 1) * GERSTNER_EXTENT
+            z := (f32(iz) / f32(GERSTNER_N - 1) * 2 - 1) * GERSTNER_EXTENT
+            pts[ix][iz] = gerstner_point(waves[:count], x, z, t)
+        }
+    }
+
+    for ix in 0 ..< GERSTNER_N {
+        for iz in 0 ..< GERSTNER_N {
+            if ix + 1 < GERSTNER_N {
+                push_line_3d(pts[ix][iz], pts[ix + 1][iz], height_color((pts[ix][iz].y + pts[ix + 1][iz].y) * 0.5, amp_ref))
+            }
+            if iz + 1 < GERSTNER_N {
+                push_line_3d(pts[ix][iz], pts[ix][iz + 1], height_color((pts[ix][iz].y + pts[ix][iz + 1].y) * 0.5, amp_ref))
+            }
+        }
+    }
+}
+
+push_helix_3d :: proc(a, b: rl.Vector3, coils: int, radius: f32, color: rl.Color) {
+    axis := b - a
+    L := linalg.length(axis)
+    if L < 1e-4 {
+        push_line_3d(a, b, color)
+        return
+    }
+    n  := axis / L
+    up := abs(n.y) < 0.9 ? rl.Vector3{0, 1, 0} : rl.Vector3{1, 0, 0}
+    u  := linalg.normalize0(linalg.cross(n, up))
+    v  := linalg.cross(n, u)
+
+    STEPS :: 96
+    turns := f32(coils)
+    prev  := a
+    for i in 1 ..= STEPS {
+        f   := f32(i) / f32(STEPS)
+        ang := f * turns * math.TAU
+        p   := a + n * (L * f) + (u * math.cos(ang) + v * math.sin(ang)) * radius
+        push_line_3d(prev, p, color)
+        prev = p
+    }
+}
+
+scene_spring_3d :: proc() {
+    target := param(.Spring_Target)
+    x      := sim.spring_x
+    anchor := rl.Vector3{-3, 0, 0}
+
+    push_cube_3d(anchor + {-0.1, 0, 0}, {0.2, 1.2, 1.2}, C_KNOB)
+    push_circle_3d({target, 0, 0}, 0.28, {1, 0, 0}, 0, C_RESULT)
+    push_sphere_3d({target, 0, 0}, 0.07, C_RESULT)
+    push_helix_3d(anchor, {x, 0, 0}, 14, 0.22, C_DIM)
+    push_sphere_3d({x, 0, 0}, 0.2, C_ACCENT)
+}
+
+draw_box_wire_3d :: proc(h: f32, color: rl.Color) {
+    corners := [8]rl.Vector3{
+        {-h, -h, -h}, {h, -h, -h}, {h, -h, h}, {-h, -h, h},
+        {-h, h, -h}, {h, h, -h}, {h, h, h}, {-h, h, h},
+    }
+    edges := [12][2]int{
+        {0, 1}, {1, 2}, {2, 3}, {3, 0},
+        {4, 5}, {5, 6}, {6, 7}, {7, 4},
+        {0, 4}, {1, 5}, {2, 6}, {3, 7},
+    }
+    for e in edges do push_line_3d(corners[e[0]], corners[e[1]], color)
+}
+
+BOID_LOD       :: i32(4)    
+FOCUS_BOID_LOD :: i32(10)   
+
+scene_boids_3d :: proc() {
+    count  := min(int(param(.Boid_Count)), MAX_BOIDS)
+    vision := param(.Boid_Vision)
+    draw_box_wire_3d(BOID_BOUND, fade(C_DIM, 120))
+
+    p0 := sim.boid_pos[0]
+    push_sphere_3d(p0, vision, fade(C_ACCENT, 40), wires = true)
+
+    for i in 0 ..< count {
+        p := sim.boid_pos[i]
+        h := linalg.normalize0(sim.boid_vel[i]) * 0.3
+        col := i == 0 ? C_ACCENT : C_Z
+        push_line_3d(p - h * 0.5, p + h, col)
+        push_sphere_3d(p + h, i == 0 ? 0.07 : 0.04, col, lod = i == 0 ? FOCUS_BOID_LOD : BOID_LOD)
+    }
+
+    if sim.boid0_n > 0 {
+        steers := [3]struct{ v: rl.Vector3, c: rl.Color }{
+            {sim.boid0_sep, C_X}, {sim.boid0_ali, C_Y}, {sim.boid0_coh, C_RESULT},
+        }
+        for s in steers do push_arrow_3d(p0, p0 + linalg.normalize0(s.v) * 0.9, s.c)
+    }
+}
+
+scene_ease_3d :: proc() {
+    T    := param(.Ease_T)
+    pick := ease_pick()
+    x0, x1 := f32(-3), f32(3)
+    W := x1 - x0
+
+    for ki in 0 ..< len(Ease_Kind) {
+        k      := Ease_Kind(ki)
+        z      := (f32(ki) - 2.5) * 0.6
+        bright := k == pick
+        push_line_3d({x0, 0, z}, {x1, 0, z}, fade(C_DIM, bright ? 200 : 80))
+        push_sphere_3d({x0 + W * ease_at(k, T), 0, z}, bright ? 0.16 : 0.1, bright ? C_RESULT : fade(C_Z, 160))
+    }
+}

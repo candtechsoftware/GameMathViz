@@ -370,3 +370,146 @@ scene_atan2_2d :: proc() {
         push_arc_2d({0, 0}, 0.45, 0, naive, t2(2), C_DIM)
     }
 }
+
+push_spring_2d :: proc(a, b: rl.Vector2, coils: int, width, thick: f32, color: rl.Color) {
+    dir := b - a
+    L := linalg.length(dir)
+    if L < 1e-4 {
+        push_line_2d(a, b, thick, color)
+        return
+    }
+    n    := dir / L
+    perp := rl.Vector2{-n.y, n.x}
+    segs := coils * 2
+    prev := a
+    for i in 1 ..< segs {
+        f    := f32(i) / f32(segs)
+        sign := f32(i % 2) * 2 - 1
+        p    := a + n * (L * f) + perp * width * sign
+        push_line_2d(prev, p, thick, color)
+        prev = p
+    }
+    push_line_2d(prev, b, thick, color)
+}
+
+scene_gerstner_2d :: proc() {
+    t       := param(.Wave_T)
+    ang     := math.to_radians(param(.Wave_Dir))
+    dx, dz  := math.cos(ang), math.sin(ang)
+    amp_ref := max(param(.Wave_Amp), 1e-3)
+    waves, count := gerstner_waves()
+
+    push_line_2d({-GERSTNER_EXTENT, 0}, {GERSTNER_EXTENT, 0}, t2(2), fade(C_DIM, 160))
+
+    STEPS :: 220
+    prev: rl.Vector2
+    for i in 0 ..= STEPS {
+        s     := (f32(i) / f32(STEPS) * 2 - 1) * GERSTNER_EXTENT
+        p     := gerstner_point(waves[:count], s * dx, s * dz, t)
+        along := p.x * dx + p.z * dz
+        pt    := rl.Vector2{along, -p.y}
+        if i % 8 == 0 do push_line_2d({along, 0}, pt, t2(1), fade(C_Z, 60))
+        if i > 0 do push_line_2d(prev, pt, t2(3), height_color(p.y, amp_ref))
+        prev = pt
+    }
+}
+
+scene_spring_2d :: proc() {
+    target := param(.Spring_Target)
+    x      := sim.spring_x
+    anchor := rl.Vector2{-3.6, 0}
+
+    push_line_2d({-3.6, 0}, {3.6, 0}, t2(1), fade(C_DIM, 120))
+    push_line_2d({target, -0.5}, {target, 0.5}, t2(2), C_RESULT)
+    push_circle_2d({target, 0}, t2(5), C_RESULT)
+
+    push_spring_2d(anchor, {x, 0}, 10, 0.16, t2(2), C_DIM)
+    push_circle_2d({x, 0}, t2(9), C_ACCENT)
+
+    BASE  :: f32(1.9)
+    SCALE :: f32(0.32)
+    gx0, gx1 := f32(-3.6), f32(3.6)
+    push_line_2d({gx0, BASE}, {gx1, BASE}, t2(1), fade(C_DIM, 120))
+    push_line_2d({gx0, BASE - target * SCALE}, {gx1, BASE - target * SCALE}, t2(1), fade(C_RESULT, 120))
+
+    n := sim.trail_count
+    if n > 1 {
+        prev: rl.Vector2
+        for i in 0 ..< n {
+            f  := f32(i) / f32(n - 1)
+            v  := spring_trail_at(i)
+            pt := rl.Vector2{gx0 + (gx1 - gx0) * f, BASE - v * SCALE}
+            if i > 0 do push_line_2d(prev, pt, t2(2), C_Z)
+            prev = pt
+        }
+    }
+}
+
+boid2 :: proc(p: rl.Vector3) -> rl.Vector2 { return {p.x, -p.z} }
+
+push_boid_2d :: proc(pos, vel: rl.Vector2, size: f32, color: rl.Color) {
+    h := linalg.normalize0(vel)
+    if linalg.length(h) < 0.5 do h = {1, 0}
+    perp := rl.Vector2{-h.y, h.x}
+    tip  := pos + h * size
+    a    := pos - h * size * 0.5 + perp * size * 0.5
+    b    := pos - h * size * 0.5 - perp * size * 0.5
+    push_tri_2d(tip, a, b, color)
+}
+
+scene_boids_2d :: proc() {
+    count  := min(int(param(.Boid_Count)), MAX_BOIDS)
+    vision := param(.Boid_Vision)
+    B := BOID_BOUND
+
+    corners := [4]rl.Vector2{{-B, -B}, {B, -B}, {B, B}, {-B, B}}
+    for i in 0 ..< 4 do push_line_2d(corners[i], corners[(i + 1) % 4], t2(2), fade(C_DIM, 150))
+
+    p0 := boid2(sim.boid_pos[0])
+    push_circle_2d(p0, vision, fade(C_ACCENT, 28))
+    push_arc_2d(p0, vision, 0, math.TAU, t2(2), fade(C_ACCENT, 170))
+
+    for i in 0 ..< count {
+        push_boid_2d(boid2(sim.boid_pos[i]), boid2(sim.boid_vel[i]), i == 0 ? 0.3 : 0.2, i == 0 ? C_ACCENT : C_Z)
+    }
+    push_circle_2d(p0, t2(4), C_ACCENT)
+
+    if sim.boid0_n > 0 {
+        steers := [3]struct{ v: rl.Vector3, c: rl.Color }{
+            {sim.boid0_sep, C_X}, {sim.boid0_ali, C_Y}, {sim.boid0_coh, C_RESULT},
+        }
+        for s in steers do push_arrow_2d(p0, p0 + linalg.normalize0(boid2(s.v)) * 0.8, s.c, t2(2))
+    }
+}
+
+scene_ease_2d :: proc() {
+    T    := param(.Ease_T)
+    pick := ease_pick()
+    x0, x1 := f32(-3), f32(3)
+    W := x1 - x0
+
+    for ki in 0 ..< len(Ease_Kind) {
+        k      := Ease_Kind(ki)
+        yc     := (f32(ki) - 2.5) * 0.95
+        bright := k == pick
+        lw     := bright ? f32(3) : f32(1)
+        rail_col  := fade(C_DIM, bright ? 200 : 80)
+        curve_col := bright ? C_ACCENT : fade(C_Z, 120)
+        obj_col   := bright ? C_RESULT : fade(C_Z, 160)
+
+        push_line_2d({x0, yc}, {x1, yc}, t2(1), rail_col)
+
+        STEPS :: 64
+        prev: rl.Vector2
+        for s in 0 ..= STEPS {
+            t  := f32(s) / f32(STEPS)
+            pt := rl.Vector2{x0 + W * t, yc - ease_at(k, t) * 0.42}
+            if s > 0 do push_line_2d(prev, pt, t2(lw), curve_col)
+            prev = pt
+        }
+
+        eT := ease_at(k, T)
+        push_circle_2d({x0 + W * eT, yc}, t2(bright ? 7 : 5), obj_col)
+        push_circle_2d({x0 + W * T, yc - eT * 0.42}, t2(3), curve_col)
+    }
+}

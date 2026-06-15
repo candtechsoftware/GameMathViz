@@ -3,6 +3,7 @@ package main
 import "core:c"
 import "core:fmt"
 import "core:math"
+import "core:math/linalg"
 import "base:runtime"
 import clay "../clay-odin"
 import rl "vendor:raylib"
@@ -69,6 +70,7 @@ panel_default :: proc() -> Panel {
 
 App_State :: struct {
     mode:  Mode,
+    tab:   Category,
     view:  View,
     panel: Panel,
 
@@ -80,6 +82,7 @@ App_State :: struct {
     orbit_az: f32,
     orbit_el: f32,
     orbit_r:  f32,
+    cam3d_target: rl.Vector3,
 
     draw_cmds: [dynamic]Draw_Cmd,
 
@@ -96,18 +99,35 @@ app: App_State
 init :: proc() {
     app = App_State{
         mode    = .Dot,
+        tab     = .Math,
         view    = .D3,
         panel   = panel_default(),
         params  = PARAM_DEFAULTS,
-        playing = {.Motion_T},
         orbit_az = 0.7, orbit_el = 0.5, orbit_r = 9,
     }
+    for info in MODE_INFO do if info.anim.autoplay do app.playing += {info.anim.param}
     home_2d_camera()
 }
 
 home_2d_camera :: proc() {
     app.cam2d_target = MODE_INFO[app.mode].home_2d
     app.cam2d_zoom   = px(55)
+}
+
+enter_mode :: proc(m: Mode) {
+    app.mode = m
+    recenter_view()
+    if r := MODE_INFO[m].reset; r != nil do r()
+}
+
+recenter_view :: proc() {
+    home_2d_camera()
+    app.cam3d_target = {}
+}
+
+first_mode_in_tab :: proc(cat: Category) -> Mode {
+    for m in Mode do if MODE_INFO[m].category == cat do return m
+    return .Dot
 }
 
 set_log_level :: proc() {
@@ -187,9 +207,13 @@ update :: proc() {
     clay.UpdateScrollContainers(true, {0, rl.GetMouseWheelMove() * 5}, rl.GetFrameTime())
 
     app.mouse_down = rl.IsMouseButtonDown(.LEFT)
+    if rl.IsKeyPressed(.R) do recenter_view()
 
     panel_update()
     animate(rl.GetFrameTime())
+    if upd := MODE_INFO[app.mode].update; upd != nil {
+        upd(min(rl.GetFrameTime(), 1.0 / 30))
+    }
     app.hover_button = false
 
     prev_mode, prev_view := app.mode, app.view
@@ -226,6 +250,7 @@ update :: proc() {
             rl.EndScissorMode()
         }
     }
+    draw_topbar()
 }
 
 animate :: proc(dt: f32) {
@@ -256,7 +281,7 @@ render_3d :: proc(over_panel: bool) {
     handle_orbit(over_panel)
     cam := rl.Camera3D{
         position   = orbit_position(),
-        target     = {},
+        target     = app.cam3d_target,
         up         = {0, 1, 0},
         fovy       = 45,
         projection = .PERSPECTIVE,
@@ -281,7 +306,7 @@ panel_update :: proc() {
 }
 
 orbit_position :: proc() -> rl.Vector3 {
-    return {
+    return app.cam3d_target + {
         app.orbit_r * math.cos(app.orbit_el) * math.sin(app.orbit_az),
         app.orbit_r * math.sin(app.orbit_el),
         app.orbit_r * math.cos(app.orbit_el) * math.cos(app.orbit_az),
@@ -292,8 +317,17 @@ handle_orbit :: proc(over_panel: bool) {
     if !over_panel && app.active == nil && !app.panel.dragging {
         if app.mouse_down {
             d := rl.GetMouseDelta()
-            app.orbit_az -= d.x * 0.006
-            app.orbit_el  = clamp(app.orbit_el + d.y * 0.006, -1.4, 1.4)
+            if rl.IsKeyDown(.LEFT_CONTROL) || rl.IsKeyDown(.RIGHT_CONTROL) {
+                pos   := orbit_position()
+                fwd   := linalg.normalize0(app.cam3d_target - pos)
+                right := linalg.normalize0(linalg.cross(fwd, rl.Vector3{0, 1, 0}))
+                up    := linalg.cross(right, fwd)
+                k     := app.orbit_r * 0.0015
+                app.cam3d_target += (up * d.y - right * d.x) * k
+            } else {
+                app.orbit_az -= d.x * 0.006
+                app.orbit_el  = clamp(app.orbit_el + d.y * 0.006, -1.4, 1.4)
+            }
         }
         app.orbit_r = clamp(app.orbit_r - rl.GetMouseWheelMove() * 0.6, 3, 25)
     }

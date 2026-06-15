@@ -25,6 +25,7 @@ build_panel :: proc() -> clay.ClayArray(clay.RenderCommand) {
             clay.TextDynamic(app.view == .D2 ? "drag to pan, scroll to zoom" : "drag to orbit, scroll to zoom", txt(13, UI_DIM))
 
             view_toggle()
+            tab_buttons()
             mode_buttons()
             section_label(MODE_INFO[app.mode].label)
             legend()
@@ -78,10 +79,32 @@ button :: proc(id_str, label: string, active: bool) -> bool {
     return hovered && rl.IsMouseButtonPressed(.LEFT) && !app.ui_rebuild
 }
 
+tab_buttons :: proc() {
+    if clay.UI(clay.ID("tabrow"))({
+        layout = {sizing = {width = clay.SizingGrow()}, childGap = pu(8), layoutDirection = .LeftToRight},
+    }) {
+        for cat in Category {
+            name := CATEGORY_NAMES[cat]
+            if button(name, name, app.tab == cat) && app.tab != cat {
+                app.tab = cat
+                enter_mode(first_mode_in_tab(cat))
+            }
+        }
+    }
+}
+
 mode_buttons :: proc() {
-    count :: len(Mode)
-    cols  :: 2
-    rows  :: (count + cols - 1) / cols
+    modes: [len(Mode)]Mode
+    count := 0
+    for m in Mode {
+        if MODE_INFO[m].category == app.tab {
+            modes[count] = m
+            count += 1
+        }
+    }
+
+    cols :: 2
+    rows := (count + cols - 1) / cols
     for row in 0 ..< rows {
         if clay.UI(clay.ID_LOCAL("mrow", u32(row)))({
             layout = {sizing = {width = clay.SizingGrow()}, childGap = pu(8), layoutDirection = .LeftToRight},
@@ -89,10 +112,9 @@ mode_buttons :: proc() {
             for col in 0 ..< cols {
                 i := row * cols + col
                 if i >= count do break
-                m := Mode(i)
+                m := modes[i]
                 if button(MODE_INFO[m].label, MODE_INFO[m].label, app.mode == m) && m != app.mode {
-                    app.mode = m
-                    home_2d_camera()
+                    enter_mode(m)
                 }
             }
         }
@@ -219,4 +241,30 @@ draw_unit_circle :: proc(box: clay.BoundingBox) {
     tx := box.x + box.height + px(8)
     rl.DrawTextEx(app.font, fmt.ctprintf("cos = % .2f", math.cos(ang)), {tx, cy - px(24)}, px(16), 0, C_X)
     rl.DrawTextEx(app.font, fmt.ctprintf("sin = % .2f", math.sin(ang)), {tx, cy + px(4)},  px(16), 0, C_Y)
+}
+
+draw_topbar :: proc() {
+    x0 := app.panel.width + HANDLE_W
+    w  := f32(rl.GetScreenWidth()) - x0
+    h  := px(32)
+    fsz := px(17)
+    y  := (h - fsz) * 0.5
+    pad := px(14)
+
+    rl.DrawRectangleV({x0, 0}, {w, h}, fade(C_BG, 225))
+    rl.DrawLineEx({x0, h}, {x0 + w, h}, px(1), C_GRID)
+
+    cx := x0 + pad
+    seg :: proc(cx: ^f32, y, fsz, gap: f32, text: cstring, color: rl.Color) {
+        rl.DrawTextEx(app.font, text, {cx^, y}, fsz, 0, color)
+        cx^ += rl.MeasureTextEx(app.font, text, fsz, 0).x + gap
+    }
+    seg(&cx, y, fsz, pad, fmt.ctprintf("FPS %d", rl.GetFPS()), C_ACCENT)
+    seg(&cx, y, fsz, pad, fmt.ctprintf("prims %d", len(app.draw_cmds)), C_DIM)
+
+    hint := app.view == .D3 ? cstring("drag orbit   ctrl+drag pan   scroll zoom   R recenter") :
+                              cstring("drag pan   scroll zoom   R recenter")
+    hw := rl.MeasureTextEx(app.font, hint, fsz, 0).x
+    hx := x0 + w - hw - pad
+    if hx > cx do rl.DrawTextEx(app.font, hint, {hx, y}, fsz, 0, C_DIM)
 }

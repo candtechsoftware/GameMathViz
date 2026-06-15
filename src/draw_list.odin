@@ -20,6 +20,7 @@ Sphere3 :: struct {
     radius: f32,
     color:  rl.Color,
     wires:  bool,
+    lod:    i32,  
 }
 
 Cube3 :: struct {
@@ -105,8 +106,8 @@ push_arrow_3d :: proc(from, to: rl.Vector3, color: rl.Color, radius: f32 = 0.03)
     append(&app.draw_cmds, Arrow3{from, to, color, radius})
 }
 
-push_sphere_3d :: proc(center: rl.Vector3, radius: f32, color: rl.Color, wires := false) {
-    append(&app.draw_cmds, Sphere3{center, radius, color, wires})
+push_sphere_3d :: proc(center: rl.Vector3, radius: f32, color: rl.Color, wires := false, lod: i32 = 0) {
+    append(&app.draw_cmds, Sphere3{center, radius, color, wires, lod})
 }
 
 push_cube_3d :: proc(center, size: rl.Vector3, color: rl.Color) {
@@ -157,8 +158,9 @@ draw_list_execute :: proc() {
         case Arrow3:
             exec_arrow_3d(c)
         case Sphere3:
-            if c.wires do rl.DrawSphereWires(c.center, c.radius, 12, 12, c.color)
-            else       do rl.DrawSphere(c.center, c.radius, c.color)
+            if c.wires       do rl.DrawSphereWires(c.center, c.radius, 12, 12, c.color)
+            else if c.lod > 0 do rl.DrawSphereEx(c.center, c.radius, c.lod, c.lod, c.color)
+            else             do rl.DrawSphere(c.center, c.radius, c.color)
         case Cube3:
             rl.DrawCubeV(c.center, c.size, c.color)
         case Arc3:
