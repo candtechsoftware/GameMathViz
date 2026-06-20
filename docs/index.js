@@ -71,7 +71,7 @@ var ENVIRONMENT_IS_SHELL = !ENVIRONMENT_IS_WEB && !ENVIRONMENT_IS_NODE && !ENVIR
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: /tmp/tmp_1njwjvx.js
+// include: /var/folders/jb/mzs8kq3923g5qjdyqp0ml24m0000gn/T/tmpcgnz3fwm.js
 
   if (!Module['expectedDataFileDownloads']) Module['expectedDataFileDownloads'] = 0;
   Module['expectedDataFileDownloads']++;
@@ -204,21 +204,21 @@ Module['FS_createPath']("/", "assets", true, true);
 
   })();
 
-// end include: /tmp/tmp_1njwjvx.js
-// include: /tmp/tmps8xcnymq.js
+// end include: /var/folders/jb/mzs8kq3923g5qjdyqp0ml24m0000gn/T/tmpcgnz3fwm.js
+// include: /var/folders/jb/mzs8kq3923g5qjdyqp0ml24m0000gn/T/tmpaoabqjhf.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if ((typeof ENVIRONMENT_IS_WASM_WORKER != 'undefined' && ENVIRONMENT_IS_WASM_WORKER) || (typeof ENVIRONMENT_IS_PTHREAD != 'undefined' && ENVIRONMENT_IS_PTHREAD) || (typeof ENVIRONMENT_IS_AUDIO_WORKLET != 'undefined' && ENVIRONMENT_IS_AUDIO_WORKLET)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: /tmp/tmps8xcnymq.js
-// include: /tmp/tmpblbynljc.js
+  // end include: /var/folders/jb/mzs8kq3923g5qjdyqp0ml24m0000gn/T/tmpaoabqjhf.js
+// include: /var/folders/jb/mzs8kq3923g5qjdyqp0ml24m0000gn/T/tmp1s8yg9q_.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (Module['preRun'].indexOf(task) < 0) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: /tmp/tmpblbynljc.js
+  // end include: /var/folders/jb/mzs8kq3923g5qjdyqp0ml24m0000gn/T/tmp1s8yg9q_.js
 
 
 var programArgs = [];
@@ -9464,48 +9464,48 @@ function checkIncomingModuleAPI() {
   ignoredModuleProp('onSbrkGrow');
 }
 var ASM_CONSTS = {
-  156264: () => { if (document.fullscreenElement) return 1; },  
- 156310: () => { return document.getElementById('canvas').width; },  
- 156362: () => { return parseInt(document.getElementById('canvas').style.width); },  
- 156430: () => { document.exitFullscreen(); },  
- 156457: () => { setTimeout(function() { Module.requestFullscreen(false, false); }, 100); },  
- 156530: () => { if (document.fullscreenElement) return 1; },  
- 156576: () => { return document.getElementById('canvas').width; },  
- 156628: () => { return screen.width; },  
- 156653: () => { document.exitFullscreen(); },  
- 156680: () => { setTimeout(function() { Module.requestFullscreen(false, true); setTimeout(function() { canvas.style.width="unset"; }, 100); }, 100); },  
- 156813: () => { return window.innerWidth; },  
- 156839: () => { return window.innerHeight; },  
- 156866: () => { if (document.fullscreenElement) return 1; },  
- 156912: () => { return document.getElementById('canvas').width; },  
- 156964: () => { return parseInt(document.getElementById('canvas').style.width); },  
- 157032: () => { if (document.fullscreenElement) return 1; },  
- 157078: () => { return document.getElementById('canvas').width; },  
- 157130: () => { return screen.width; },  
- 157155: () => { return window.innerWidth; },  
- 157181: () => { return window.innerHeight; },  
- 157208: () => { if (document.fullscreenElement) return 1; },  
- 157254: () => { return document.getElementById('canvas').width; },  
- 157306: () => { return screen.width; },  
- 157331: () => { document.exitFullscreen(); },  
- 157358: () => { if (document.fullscreenElement) return 1; },  
- 157404: () => { return document.getElementById('canvas').width; },  
- 157456: () => { return parseInt(document.getElementById('canvas').style.width); },  
- 157524: () => { document.exitFullscreen(); },  
- 157551: ($0) => { document.getElementById('canvas').style.opacity = $0; },  
- 157609: () => { return screen.width; },  
- 157634: () => { return screen.height; },  
- 157660: () => { return window.screenX; },  
- 157687: () => { return window.screenY; },  
- 157714: ($0) => { navigator.clipboard.writeText(UTF8ToString($0)); },  
- 157767: ($0) => { document.getElementById("canvas").style.cursor = UTF8ToString($0); },  
- 157838: () => { document.getElementById('canvas').style.cursor = 'none'; },  
- 157895: ($0, $1, $2, $3) => { try { navigator.getGamepads()[$0].vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: $3, weakMagnitude: $1, strongMagnitude: $2 }); } catch (e) { try { navigator.getGamepads()[$0].hapticActuators[0].pulse($2, $3); } catch (e) { } } },  
- 158151: ($0) => { document.getElementById('canvas').style.cursor = UTF8ToString($0); },  
- 158222: () => { if (document.fullscreenElement) return 1; },  
- 158268: () => { return window.innerWidth; },  
- 158294: () => { return window.innerHeight; },  
- 158321: () => { if (document.pointerLockElement) return 1; }
+  156840: () => { if (document.fullscreenElement) return 1; },  
+ 156886: () => { return document.getElementById('canvas').width; },  
+ 156938: () => { return parseInt(document.getElementById('canvas').style.width); },  
+ 157006: () => { document.exitFullscreen(); },  
+ 157033: () => { setTimeout(function() { Module.requestFullscreen(false, false); }, 100); },  
+ 157106: () => { if (document.fullscreenElement) return 1; },  
+ 157152: () => { return document.getElementById('canvas').width; },  
+ 157204: () => { return screen.width; },  
+ 157229: () => { document.exitFullscreen(); },  
+ 157256: () => { setTimeout(function() { Module.requestFullscreen(false, true); setTimeout(function() { canvas.style.width="unset"; }, 100); }, 100); },  
+ 157389: () => { return window.innerWidth; },  
+ 157415: () => { return window.innerHeight; },  
+ 157442: () => { if (document.fullscreenElement) return 1; },  
+ 157488: () => { return document.getElementById('canvas').width; },  
+ 157540: () => { return parseInt(document.getElementById('canvas').style.width); },  
+ 157608: () => { if (document.fullscreenElement) return 1; },  
+ 157654: () => { return document.getElementById('canvas').width; },  
+ 157706: () => { return screen.width; },  
+ 157731: () => { return window.innerWidth; },  
+ 157757: () => { return window.innerHeight; },  
+ 157784: () => { if (document.fullscreenElement) return 1; },  
+ 157830: () => { return document.getElementById('canvas').width; },  
+ 157882: () => { return screen.width; },  
+ 157907: () => { document.exitFullscreen(); },  
+ 157934: () => { if (document.fullscreenElement) return 1; },  
+ 157980: () => { return document.getElementById('canvas').width; },  
+ 158032: () => { return parseInt(document.getElementById('canvas').style.width); },  
+ 158100: () => { document.exitFullscreen(); },  
+ 158127: ($0) => { document.getElementById('canvas').style.opacity = $0; },  
+ 158185: () => { return screen.width; },  
+ 158210: () => { return screen.height; },  
+ 158236: () => { return window.screenX; },  
+ 158263: () => { return window.screenY; },  
+ 158290: ($0) => { navigator.clipboard.writeText(UTF8ToString($0)); },  
+ 158343: ($0) => { document.getElementById("canvas").style.cursor = UTF8ToString($0); },  
+ 158414: () => { document.getElementById('canvas').style.cursor = 'none'; },  
+ 158471: ($0, $1, $2, $3) => { try { navigator.getGamepads()[$0].vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: $3, weakMagnitude: $1, strongMagnitude: $2 }); } catch (e) { try { navigator.getGamepads()[$0].hapticActuators[0].pulse($2, $3); } catch (e) { } } },  
+ 158727: ($0) => { document.getElementById('canvas').style.cursor = UTF8ToString($0); },  
+ 158798: () => { if (document.fullscreenElement) return 1; },  
+ 158844: () => { return window.innerWidth; },  
+ 158870: () => { return window.innerHeight; },  
+ 158897: () => { if (document.pointerLockElement) return 1; }
 };
 
 // Imports from the Wasm binary.
@@ -9559,7 +9559,7 @@ function assignWasmExports(wasmExports) {
   _main_update = Module['_main_update'] = createExportWrapper('main_update', 0);
   _main_end = Module['_main_end'] = createExportWrapper('main_end', 0);
   __end = Module['__end'] = createExportWrapper('_end', 0);
-  _web_window_size_changed = Module['_web_window_size_changed'] = createExportWrapper('web_window_size_changed', 2);
+  _web_window_size_changed = Module['_web_window_size_changed'] = createExportWrapper('web_window_size_changed', 3);
   _malloc = createExportWrapper('malloc', 1);
   _free = createExportWrapper('free', 1);
   _fflush = createExportWrapper('fflush', 1);

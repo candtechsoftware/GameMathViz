@@ -8,20 +8,38 @@ import "base:runtime"
 import clay "../clay-odin"
 import rl "vendor:raylib"
 
-UI_SCALE  :: f32(1.5)
-PANEL_W   :: 300 * UI_SCALE
-HANDLE_W  :: 10  * UI_SCALE
+BASE_UI_SCALE :: f32(1.5)
 FONT_ID   :: u16(0)
 FONT_PATH :: "assets/JetBrainsMono-Regular.ttf"
 WIN_W     :: 1920
 WIN_H     :: 1080
 
-px :: proc "contextless" (n: f32) -> f32 { return n * UI_SCALE }
-fs :: proc "contextless" (n: f32) -> u16 { return u16(n * UI_SCALE) }
+ui_scale: f32 = BASE_UI_SCALE
+
+panel_w  :: proc "contextless" () -> f32 { return px(300) }
+handle_w :: proc "contextless" () -> f32 { return px(10) }
+
+px :: proc "contextless" (n: f32) -> f32 { return n * ui_scale }
+fs :: proc "contextless" (n: f32) -> u16 { return u16(n * ui_scale) }
 pu :: fs
 
 txt :: proc(size: f32, color: clay.Color, lh: f32 = 0) -> ^clay.TextElementConfig {
-    return clay.TextConfig({fontId = FONT_ID, fontSize = fs(size), textColor = color, lineHeight = u16(lh * UI_SCALE)})
+    return clay.TextConfig({fontId = FONT_ID, fontSize = fs(size), textColor = color, lineHeight = u16(lh * ui_scale)})
+}
+
+set_dpi :: proc(dpr: f32) {
+    new_scale := BASE_UI_SCALE * max(dpr, 1)
+    if new_scale == ui_scale do return
+    ratio := new_scale / ui_scale
+    ui_scale = new_scale
+    app.panel.width *= ratio
+    if len(raylib_fonts) > 0 {
+        rl.UnloadFont(app.font)
+        app.font = rl.LoadFontEx(FONT_PATH, i32(px(48)), nil, 0)
+        if app.font.texture.id == 0 do app.font = rl.GetFontDefault()
+        rl.SetTextureFilter(app.font.texture, .BILINEAR)
+        raylib_fonts[FONT_ID].font = app.font
+    }
 }
 
 C_BG     :: rl.Color{10, 14, 20, 255}
@@ -54,16 +72,12 @@ fade :: proc "contextless" (col: rl.Color, a: u8) -> rl.Color {
 
 Panel :: struct {
     width: f32,
-    min_w: f32,
-    max_w: f32,
     dragging: bool,
 }
 
 panel_default :: proc() -> Panel {
     return Panel{
-        width = PANEL_W,
-        min_w = 100,
-        max_w = 1.5 * PANEL_W,
+        width = panel_w(),
         dragging = false,
     }
 }
@@ -199,7 +213,7 @@ update :: proc() {
     clear(&app.draw_cmds)
 
     app.mouse = rl.GetMousePosition()
-    over_panel := app.mouse.x <= app.panel.width + HANDLE_W
+    over_panel := app.mouse.x <= app.panel.width + handle_w()
 
     clay.SetLayoutDimensions({f32(rl.GetScreenWidth()), f32(rl.GetScreenHeight())})
     clay.SetPointerState({app.mouse.x, app.mouse.y}, rl.IsMouseButtonDown(.LEFT))
@@ -298,11 +312,11 @@ render_3d :: proc(over_panel: bool) {
 
 panel_update :: proc() {
     panel := &app.panel
-    hovered := app.mouse.x >= panel.width - 4 && app.mouse.x <= panel.width + HANDLE_W + 4
+    hovered := app.mouse.x >= panel.width - 4 && app.mouse.x <= panel.width + handle_w() + 4
 
     if hovered && rl.IsMouseButtonPressed(.LEFT) do panel.dragging = true
     if !app.mouse_down do panel.dragging = false
-    if panel.dragging do panel.width = clamp(app.mouse.x, panel.min_w, panel.max_w)
+    if panel.dragging do panel.width = clamp(app.mouse.x, px(67), 1.5 * panel_w())
 }
 
 orbit_position :: proc() -> rl.Vector3 {

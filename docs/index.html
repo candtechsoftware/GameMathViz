@@ -49,7 +49,7 @@
                     var h = Math.round(window.innerHeight * dpr);
                     canvas.width = w;
                     canvas.height = h;
-                    e.web_window_size_changed(w, h);
+                    e.web_window_size_changed(w, h, dpr);
                 }
                 window.addEventListener("resize", resize, true);
                 resize();

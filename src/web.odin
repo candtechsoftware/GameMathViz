@@ -41,8 +41,9 @@ main_end :: proc "c" () {
 }
 
 @(export)
-web_window_size_changed :: proc "c" (w, h: c.int) {
+web_window_size_changed :: proc "c" (w, h: c.int, dpr: f32) {
     context = web_context
+    set_dpi(dpr)
     rl.SetWindowSize(w, h)
 }
 

@@ -43,7 +43,7 @@ build_panel :: proc() -> clay.ClayArray(clay.RenderCommand) {
 
         if clay.UI(clay.ID("resize_handle"))({
             layout = {
-                sizing = {width = clay.SizingFixed(HANDLE_W), height = clay.SizingGrow()},
+                sizing = {width = clay.SizingFixed(handle_w()), height = clay.SizingGrow()},
             },
         }) {}
 
@@ -244,7 +244,7 @@ draw_unit_circle :: proc(box: clay.BoundingBox) {
 }
 
 draw_topbar :: proc() {
-    x0 := app.panel.width + HANDLE_W
+    x0 := app.panel.width + handle_w()
     w  := f32(rl.GetScreenWidth()) - x0
     h  := px(32)
     fsz := px(17)
